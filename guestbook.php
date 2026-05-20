@@ -1,8 +1,21 @@
 <?php
-// TODO 1: PREPARING ENVIRONMENT
+
 session_start();
 
-// TODO 3: CODE by REQUEST METHODS
+// DATABASE CONNECTION
+
+$host = "localhost";
+$dbname = "guestbook";
+$username = "root";
+$password = "";
+
+$conn = new mysqli($host, $username, $password, $dbname);
+
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+// HANDLE FORM
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
@@ -23,23 +36,25 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 filter_var($email, FILTER_VALIDATE_EMAIL)
         ) {
 
-            $date = date("Y-m-d H:i:s");
+            $stmt = $conn->prepare(
+                    "INSERT INTO comments (email, name, text)
+                 VALUES (?, ?, ?)"
+            );
 
-            $data = [
+            $stmt->bind_param(
+                    "sss",
                     $email,
                     $name,
-                    $text,
-                    $date
-            ];
+                    $text
+            );
 
-            $file = fopen("comments.csv", "a");
+            $stmt->execute();
 
-            fputcsv($file, $data);
-
-            fclose($file);
+            $stmt->close();
         }
     }
 }
+
 ?>
 
 <!DOCTYPE html>
@@ -67,12 +82,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <div class="col-sm-6">
 
-                    <!-- TODO: create guestBook html form -->
-
                     <form method="POST">
 
                         <div class="mb-3">
                             <label>Email</label>
+
                             <input
                                     type="email"
                                     name="email"
@@ -83,6 +97,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                         <div class="mb-3">
                             <label>Name</label>
+
                             <input
                                     type="text"
                                     name="name"
@@ -93,6 +108,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                         <div class="mb-3">
                             <label>Text</label>
+
                             <textarea
                                     name="text"
                                     class="form-control"
@@ -100,7 +116,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             ></textarea>
                         </div>
 
-                        <button type="submit" class="btn btn-primary">
+                        <button
+                                type="submit"
+                                class="btn btn-primary"
+                        >
                             Send
                         </button>
 
@@ -128,39 +147,42 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <div class="col-sm-6">
 
-                    <!-- TODO: render guestBook comments -->
-
                     <?php
 
-                    if (file_exists("comments.csv")) {
+                    $sql = "SELECT * FROM comments
+                            ORDER BY created_at DESC";
 
-                        $file = fopen("comments.csv", "r");
+                    $result = $conn->query($sql);
 
-                        while (($data = fgetcsv($file)) !== false) {
+                    if ($result->num_rows > 0) {
+
+                        while ($row = $result->fetch_assoc()) {
 
                             echo "<div class='card mb-3'>";
                             echo "<div class='card-body'>";
 
-                            echo "<h5>" . htmlspecialchars($data[1]) . "</h5>";
+                            echo "<h5>"
+                                    . htmlspecialchars($row['name'])
+                                    . "</h5>";
 
                             echo "<p><b>Email:</b> "
-                                    . htmlspecialchars($data[0]) .
-                                    "</p>";
+                                    . htmlspecialchars($row['email'])
+                                    . "</p>";
 
                             echo "<p>"
-                                    . htmlspecialchars($data[2]) .
-                                    "</p>";
+                                    . htmlspecialchars($row['text'])
+                                    . "</p>";
 
                             echo "<small>"
-                                    . htmlspecialchars($data[3]) .
-                                    "</small>";
+                                    . htmlspecialchars($row['created_at'])
+                                    . "</small>";
 
                             echo "</div>";
                             echo "</div>";
                         }
-
-                        fclose($file);
                     }
+
+                    $conn->close();
 
                     ?>
 
